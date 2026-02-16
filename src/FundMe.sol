@@ -5,6 +5,8 @@ contract FundMe {
     /*ERRORS*/
     error FundMe__InvalidGoal(uint256 goal);
     error FundMe__InvalidDuration(uint256 duration);
+    error FundMe__InvalidCampaign();
+    error FundMe__InvalidAmount();
 
     address public immutable I_OWNER;
     uint256 public immutable I_GOAL;
@@ -29,6 +31,18 @@ contract FundMe {
         I_OWNER = msg.sender;
         I_GOAL = _goal;
         I_DEADLINE = block.timestamp + _duration;
+    }
+
+    function fund() external payable {
+        if (block.timestamp < I_DEADLINE) {
+            revert FundMe__InvalidCampaign();
+        }
+        require(msg.value > 0, "Must send ETH");
+
+        contributions[msg.sender] += msg.value;
+        totalRaised += msg.value;
+
+        emit Funded(msg.sender, msg.value);
     }
 }
 
