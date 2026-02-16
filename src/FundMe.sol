@@ -18,17 +18,17 @@ contract FundMe {
     // Type declarations
     using PriceConverter for uint256;
 
-    AggregatorV3Interface private sPriceFeed;
+    AggregatorV3Interface private immutable I_PRICEFEED;
 
-    address public immutable I_OWNER;
-    uint256 public immutable I_GOAL;
-    uint256 public immutable I_DEADLINE;
-    uint256 public constant MINIMUM_USD = 5 * 10 ** 18;
+    address private immutable I_OWNER;
+    uint256 private immutable I_GOAL;
+    uint256 private immutable I_DEADLINE;
+    uint256 private constant MINIMUM_USD = 5 * 10 ** 18;
 
-    uint256 public totalRaised;
-    bool public withdrawn;
+    uint256 private totalRaised;
+    bool private withdrawn;
 
-    mapping(address => uint256) public contributions;
+    mapping(address => uint256) private contributions;
 
     event Funded(address indexed funder, uint256 amount);
     event Withdrawn(uint256 amount);
@@ -44,14 +44,14 @@ contract FundMe {
         I_OWNER = msg.sender;
         I_GOAL = _goal;
         I_DEADLINE = block.timestamp + _duration;
-        sPriceFeed = AggregatorV3Interface(_priceFeed);
+        I_PRICEFEED = AggregatorV3Interface(_priceFeed);
     }
 
-    function fund() external payable {
+    function fund() public payable {
         if (block.timestamp >= I_DEADLINE) revert FundMe__CampaignEnded();
         if (msg.value == 0) revert FundMe__InvalidAmount();
 
-        uint256 usdAmount = msg.value.getConversionRate(sPriceFeed);
+        uint256 usdAmount = msg.value.getConversionRate(I_PRICEFEED);
         if (usdAmount < MINIMUM_USD) revert FundMe__InvalidAmount();
 
         contributions[msg.sender] += msg.value; //{"0x012345":"$20", "0x234545":"$10"}
@@ -73,6 +73,38 @@ contract FundMe {
         if (!success) revert FundMe__TransferFailed();
 
         emit Withdrawn(balance);
+    }
+
+    receive() external payable {
+        fund();
+    }
+
+    fallback() external payable {
+        fund();
+    }
+
+    /* ================================================================ */
+    /* GETTER FUNCTIONS                            */
+    /* ================================================================ */
+
+    function getContributionByAddress(address funder) external view returns (uint256) {
+        return contributions[funder];
+    }
+
+    function getTotalRaised() external view returns (uint256) {
+        return totalRaised;
+    }
+
+    function getGoal() external view returns (uint256) {
+        return I_GOAL;
+    }
+
+    function getDeadline() external view returns (uint256) {
+        return I_DEADLINE;
+    }
+
+    function getOwner() external view returns (address) {
+        return I_OWNER;
     }
 }
 

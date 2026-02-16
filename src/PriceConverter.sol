@@ -10,6 +10,7 @@ library PriceConverter {
         require(answer > 0, "Negative price returned");
 
         // ETH/USD rate in 18 digits (Chainlink returns 8 decimals, so we multiply by 1e10)
+        // forge-lint: disable-next-line(unsafe-typecast)
         return uint256(answer) * 1e10;
     }
 
