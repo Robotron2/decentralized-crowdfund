@@ -59,6 +59,21 @@ contract FundMe {
 
         emit Funded(msg.sender, msg.value);
     }
+
+    function withdraw() external {
+        if (msg.sender != I_OWNER) revert FundMe__NotOwner();
+        if (block.timestamp < I_DEADLINE) revert FundMe__CampaignStillActive();
+        if (withdrawn) revert FundMe__AlreadyWithdrawn();
+
+        withdrawn = true;
+
+        uint256 balance = address(this).balance;
+
+        (bool success,) = I_OWNER.call{value: balance}("");
+        if (!success) revert FundMe__TransferFailed();
+
+        emit Withdrawn(balance);
+    }
 }
 
 // Layout of Contract:
