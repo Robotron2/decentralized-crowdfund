@@ -1,16 +1,29 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.20;
 
+import {AggregatorV3Interface} from "@chainlink/contracts/src/v0.8/shared/interfaces/AggregatorV3Interface.sol";
+import {PriceConverter} from "./PriceConverter.sol";
+
+/*ERRORS*/
+error FundMe__InvalidGoal(uint256 goal);
+error FundMe__InvalidDuration(uint256 duration);
+error FundMe__CampaignEnded();
+error FundMe__InvalidAmount();
+error FundMe__NotOwner();
+error FundMe__AlreadyWithdrawn();
+error FundMe__CampaignStillActive();
+error FundMe__TransferFailed();
+
 contract FundMe {
-    /*ERRORS*/
-    error FundMe__InvalidGoal(uint256 goal);
-    error FundMe__InvalidDuration(uint256 duration);
-    error FundMe__InvalidCampaign();
-    error FundMe__InvalidAmount();
+    // Type declarations
+    using PriceConverter for uint256;
+
+    AggregatorV3Interface private sPriceFeed;
 
     address public immutable I_OWNER;
     uint256 public immutable I_GOAL;
     uint256 public immutable I_DEADLINE;
+    uint256 public constant MINIMUM_USD = 5 * 10 ** 18;
 
     uint256 public totalRaised;
     bool public withdrawn;
@@ -20,7 +33,7 @@ contract FundMe {
     event Funded(address indexed funder, uint256 amount);
     event Withdrawn(uint256 amount);
 
-    constructor(uint256 _goal, uint256 _duration) {
+    constructor(uint256 _goal, uint256 _duration, address _priceFeed) {
         if (_goal == 0) {
             revert FundMe__InvalidGoal(_goal);
         }
@@ -31,16 +44,18 @@ contract FundMe {
         I_OWNER = msg.sender;
         I_GOAL = _goal;
         I_DEADLINE = block.timestamp + _duration;
+        sPriceFeed = AggregatorV3Interface(_priceFeed);
     }
 
     function fund() external payable {
-        if (block.timestamp < I_DEADLINE) {
-            revert FundMe__InvalidCampaign();
-        }
-        require(msg.value > 0, "Must send ETH");
+        if (block.timestamp >= I_DEADLINE) revert FundMe__CampaignEnded();
+        if (msg.value == 0) revert FundMe__InvalidAmount();
 
-        contributions[msg.sender] += msg.value;
-        totalRaised += msg.value;
+        uint256 usdAmount = msg.value.getConversionRate(sPriceFeed);
+        if (usdAmount < MINIMUM_USD) revert FundMe__InvalidAmount();
+
+        contributions[msg.sender] += msg.value; //{"0x012345":"$20", "0x234545":"$10"}
+        totalRaised += msg.value; //$30
 
         emit Funded(msg.sender, msg.value);
     }
